@@ -90,6 +90,8 @@ section{padding:26px 0;border-top:1px solid #16224f}
 #legend{margin:0 0 12px;max-width:560px}
 #legend .bar{height:12px;border-radius:6px}
 #legend .ticks{display:flex;justify-content:space-between;font-size:13px;color:var(--mut);margin-top:3px}
+#legend .tl{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:3px}
+#legend .tl div{border-radius:6px;padding:5px 8px;font-size:13px;font-weight:700;text-align:center}
 #grid{padding-bottom:4px}
 .g{display:grid;grid-template-columns:56px repeat(8,minmax(32px,1fr));gap:3px;margin-bottom:3px;min-width:340px}
 .g.hdr div{font-size:13px;color:var(--mut);text-align:center}
@@ -174,6 +176,9 @@ section{padding:26px 0;border-top:1px solid #16224f}
 <div class="form">
 <label>Max sustained wind (<span class="un">kn</span>)<input type="number" inputmode="decimal" id="lim" min="1" step="1"></label>
 <label>Max gusts (<span class="un">kn</span>)<input type="number" inputmode="decimal" id="glim" min="1" step="1"></label>
+<label>Green up to (<span class="un">kn</span>)<input type="number" inputmode="decimal" id="gr" min="0" step="any"></label>
+<label>Amber up to (<span class="un">kn</span>)<input type="number" inputmode="decimal" id="am" min="0" step="any"></label>
+<label class="tog"><input type="checkbox" id="tl"> Green / amber / red colors</label>
 <label>Shortest useful window (hours)<input type="number" inputmode="numeric" id="minh" min="1" max="24" step="1"></label>
 <label class="tog"><input type="checkbox" id="dayonly"> Daylight hours only</label>
 <label class="tog"><input type="checkbox" id="sea"> Use open-water winds (nearest lake or sea grid)</label>
@@ -274,7 +279,7 @@ const FAV0=[{n:'Two Harbors, MN',la:47.0227,lo:-91.6707},{n:'Split Rock Lighthou
 
 function load(k){try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}}
 function save(k,v){try{localStorage.setItem(k,JSON.stringify(v));return true}catch(e){return false}}
-let S={unit:'kn',lim:15,glim:20,minH:4,day:true,sea:true,favs:FAV0,cur:FAV0[0],range:7,showm:false,...(load('wind.set')||{})};
+let S={unit:'kn',lim:15,glim:20,minH:4,day:true,sea:true,favs:FAV0,cur:FAV0[0],range:7,showm:false,gr:10/1.15078,am:15/1.15078,tl:true,...(load('wind.set')||{})};
 const saveS=()=>save('wind.set',S);
 let D=null, tok=0;
 
@@ -290,8 +295,11 @@ function dinfo(ds){const [y,m,d]=ds.split('-').map(Number);const x=new Date(Date
 const arrow=(d,cls='arr')=>d==null?'':`<svg class="${cls}" viewBox="0 0 10 10" style="transform:rotate(${Math.round(d+180)}deg)" aria-hidden="true"><path d="M5 .6 8.8 9 5 7 1.2 9Z"/></svg>`;
 
 const STOP=[[0,[38,52,150]],[5,[59,79,216]],[10,[79,193,198]],[15,[247,228,99]],[20,[247,154,58]],[25,[232,69,44]],[33,[176,23,94]],[45,[96,14,72]]];
-function col(k){if(k==null)return'#17245a';let i=1;while(i<STOP.length-1&&k>STOP[i][0])i++;const[a,ca]=STOP[i-1],[b,cb]=STOP[i];const f=Math.max(0,Math.min(1,(k-a)/(b-a)));return`rgb(${ca.map((x,j)=>Math.round(x+f*(cb[j]-x)))})`}
-const ink=k=>k>=8.5&&k<22.5?'#0b1433':'#ffffff';
+const TL=['#3cc46e','#f5b324','#e8452c'];
+const dv=k=>S.unit==='ms'?Math.round(cv(k)*10)/10:Math.round(cv(k));
+const tlb=k=>dv(k)<=dv(S.gr)?0:dv(k)<=dv(S.am)?1:2;
+function col(k){if(k==null)return'#17245a';if(S.tl)return TL[tlb(k)];let i=1;while(i<STOP.length-1&&k>STOP[i][0])i++;const[a,ca]=STOP[i-1],[b,cb]=STOP[i];const f=Math.max(0,Math.min(1,(k-a)/(b-a)));return`rgb(${ca.map((x,j)=>Math.round(x+f*(cb[j]-x)))})`}
+const ink=k=>S.tl?(k!=null&&tlb(k)===2?'#ffffff':'#0b1433'):(k>=8.5&&k<22.5?'#0b1433':'#ffffff');
 
 function wq(v,w){const o=v.map((x,i)=>[x,w[i]]).sort((a,b)=>a[0]-b[0]);const W=o.reduce((s,x)=>s+x[1],0);let c=0;const m=o.map(x=>{c+=x[1];return c-x[1]/2});
  return Q.map(q=>{const t=q*W;if(t<=m[0])return o[0][0];for(let k=1;k<o.length;k++)if(t<=m[k]){const f=(t-m[k-1])/((m[k]-m[k-1])||1);return o[k-1][0]+f*(o[k][0]-o[k-1][0])}return o[o.length-1][0]})}
@@ -396,6 +404,7 @@ function dial(h){
  $('#dial').innerHTML=s;
 }
 function renderLegend(){
+ if(S.tl){const u=UL[S.unit];$('#legend').innerHTML=`<div class="tl"><div style="background:${TL[0]};color:#0b1433">${fmt(S.gr)} ${u} or less</div><div style="background:${TL[1]};color:#0b1433">Up to ${fmt(S.am)} ${u}</div><div style="background:${TL[2]};color:#fff">Over ${fmt(S.am)} ${u}</div></div>`;return}
  const marks=[0,5,10,15,20,25,33,45];
  $('#legend').innerHTML=`<div class="bar" style="background:linear-gradient(90deg,${marks.map(k=>col(k)+' '+(k/45*100)+'%').join(',')})"></div><div class="ticks">${marks.map(k=>`<span>${fmt(k)}</span>`).join('')}</div>`;
 }
@@ -529,10 +538,12 @@ $('#grid').onclick=e=>{const b=e.target.closest('button');if(!b||!D)return;openD
 $('#shclose').onclick=()=>{$('#sheet').hidden=true};
 $('#sheet').onclick=e=>{if(e.target.id==='sheet')$('#sheet').hidden=true;const tr=e.target.closest('tr[data-i]');if(tr){shI=+tr.dataset.i;renderSheet()}};
 document.addEventListener('keydown',e=>{if(e.key==='Escape'){$('#sheet').hidden=true;$('#loc').hidden=true}if(e.key==='Enter'&&e.target.matches('#hrs tr[data-i]')){shI=+e.target.dataset.i;renderSheet()}});
-function syncForm(){$('#lim').value=+cv(S.lim).toFixed(S.unit==='ms'?1:0);$('#glim').value=+cv(S.glim).toFixed(S.unit==='ms'?1:0);$('#minh').value=S.minH;$('#dayonly').checked=S.day;$('#sea').checked=S.sea}
+function syncForm(){$('#lim').value=+cv(S.lim).toFixed(S.unit==='ms'?1:0);$('#glim').value=+cv(S.glim).toFixed(S.unit==='ms'?1:0);$('#gr').value=+cv(S.gr).toFixed(S.unit==='ms'?1:0);$('#am').value=+cv(S.am).toFixed(S.unit==='ms'?1:0);$('#tl').checked=S.tl;$('#minh').value=S.minH;$('#dayonly').checked=S.day;$('#sea').checked=S.sea}
 syncForm();
-const lim=()=>{const a=parseFloat($('#lim').value),b=parseFloat($('#glim').value),h=parseInt($('#minh').value);if(a>0)S.lim=a/KN[S.unit];if(b>0)S.glim=b/KN[S.unit];if(h>0)S.minH=Math.min(24,h);S.day=$('#dayonly').checked;saveS();if(D){renderNow();renderGrid();drawChart();renderWins()}};
-['lim','glim','minh','dayonly'].forEach(id=>$('#'+id).addEventListener('change',lim));
+const lim=()=>{const a=parseFloat($('#lim').value),b=parseFloat($('#glim').value),h=parseInt($('#minh').value);if(a>0)S.lim=a/KN[S.unit];if(b>0)S.glim=b/KN[S.unit];if(h>0)S.minH=Math.min(24,h);S.day=$('#dayonly').checked;
+ const g=parseFloat($('#gr').value),m=parseFloat($('#am').value);if(g>0)S.gr=g/KN[S.unit];if(m>0)S.am=m/KN[S.unit];if(S.am<S.gr)[S.gr,S.am]=[S.am,S.gr];S.tl=$('#tl').checked;
+ saveS();syncForm();if(D)render()};
+['lim','glim','minh','dayonly','gr','am','tl'].forEach(id=>$('#'+id).addEventListener('change',lim));
 $('#sea').onchange=e=>{S.sea=e.target.checked;saveS();D=null;refresh(false)};
 const ro=new ResizeObserver(()=>{if(D)drawChart()});ro.observe($('#chart'));
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&D){D=prep(D);render();refresh(false)}});
