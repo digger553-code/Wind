@@ -242,9 +242,25 @@ section{padding:26px 0;border-top:1px solid #16224f}
 .ll{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto;gap:8px;align-items:end;margin-top:8px}
 .ll label{display:grid;gap:4px;font-size:13px;color:var(--mut)}
 #gpsmsg{font-size:15px;margin-top:6px}
+#mapwrap{position:relative;margin:4px 0 8px}
+#map{height:clamp(260px,46vh,440px);border-radius:12px;border:1px solid var(--line);background:#0d1840;overflow:hidden}
+#mapmsg{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;padding:20px;color:var(--mut);font-size:15px;pointer-events:none}
+#mapmsg[hidden]{display:none}
+#mlayer{position:absolute;top:8px;right:8px;z-index:500;background:rgba(11,20,51,.92)}
+#mlayer button{min-width:0;padding:0 10px;font-size:14px}
+#pick{font-size:15px;margin:2px 0 6px}
+#pickform{grid-template-columns:minmax(0,1fr) auto auto;margin:0 0 6px}
+#pickform[hidden]{display:none}
+.leaflet-container{font:inherit;background:#0d1840}
+.leaflet-touch .leaflet-bar a{width:40px;height:40px;line-height:40px}
+.leaflet-control-attribution{font-size:12px}
 </style>
 <div class="wrap">
 <div class="sh-top"><h3>Choose a place</h3><button id="locclose">Done</button></div>
+<div id="mapwrap"><div id="map" aria-label="Map. Tap to drop a pin"></div><p id="mapmsg">Loading map…</p><div class="seg" id="mlayer" role="group" aria-label="Map type"><button type="button" data-l="chart">Chart</button><button type="button" data-l="sat">Satellite</button><button type="button" data-l="map">Map</button></div></div>
+<p id="pick" class="mut">Tap the map to drop a pin on any spot, then get its forecast.</p>
+<form id="pickform" class="ll" hidden><label>Name for this spot (optional)<input id="pkname" placeholder="Work site" autocomplete="off"></label><button type="submit">Forecast here</button><button type="button" id="picksave">Save</button></form>
+<p class="mut" style="margin-top:14px;font-size:15px">Or search by name</p>
 <form id="sform" class="row"><input id="q" type="search" placeholder="Town, lake or harbor" autocomplete="off" aria-label="Search places"><button type="submit">Search</button></form>
 <div id="results" class="list"></div>
 <button id="gps" style="width:100%">Use my current location</button>
@@ -526,10 +542,39 @@ async function refresh(force){
 function setPlace(p){S.cur={n:p.n,la:+p.la,lo:+p.lo};saveS();D=null;$('#loc').hidden=true;$('#pname').textContent=p.n;$('#nowv').textContent='–';$('#nowsub').textContent='Loading forecast…';$('#nowwin').hidden=true;refresh(false)}
 function renderFavs(){$('#favs').innerHTML=S.favs.map((f,k)=>`<div class="item"><button data-f="${k}"><span>${esc(f.n)}</span><small>${(+f.la).toFixed(3)}, ${(+f.lo).toFixed(3)}</small></button><button data-del="${k}" aria-label="Remove ${esc(f.n)}">✕</button></div>`).join('')||'<p class="mut">No saved places yet.</p>'}
 
-$('#place').onclick=()=>{renderFavs();$('#results').innerHTML='';$('#gpsmsg').textContent='';$('#loc').hidden=false;$('#q').focus()};
+let MAP=null,PIN=null,MK=null,BL={},pk=null;
+const NOAA='https://gis.charttools.noaa.gov/arcgis/rest/services/MCS/NOAAChartDisplay/MapServer/exts/MaritimeChartService/WMSServer';
+function leaflet(){if(window.L)return Promise.resolve();if(leaflet.p)return leaflet.p;
+ leaflet.p=new Promise((ok,no)=>{const c=document.createElement('link');c.rel='stylesheet';c.href='https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css';document.head.appendChild(c);
+  const s=document.createElement('script');s.src='https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js';s.onload=ok;s.onerror=()=>{leaflet.p=null;s.remove();no(new Error('offline'))};document.head.appendChild(s)});
+ return leaflet.p}
+async function openMap(){const msg=$('#mapmsg');msg.hidden=false;msg.textContent='Loading map…';
+ try{await leaflet()}catch(e){msg.textContent='The map needs a connection. You can still search or type coordinates below.';return}
+ msg.hidden=true;
+ if(!MAP){MAP=L.map('map');MAP.attributionControl.setPrefix(false);
+  const osm=()=>L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap'});
+  BL={chart:L.layerGroup([osm(),L.tileLayer.wms(NOAA,{layers:'0,1,2,3,4,5,6,7',format:'image/png',transparent:true,version:'1.3.0',tileSize:512,maxZoom:19,attribution:'Chart: NOAA, not for navigation'})]),
+   sat:L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{maxZoom:19,attribution:'Imagery © Esri'}),
+   map:osm()};
+  MK=L.layerGroup().addTo(MAP);
+  MAP.on('click',e=>{const p=e.latlng.wrap();setPin(p.lat,p.lng,'')})}
+ setLayer(S.ml||'chart');MAP.invalidateSize();drawMarks();
+ if(pk)MAP.setView([pk.la,pk.lo],MAP.getZoom()||9);else MAP.setView([S.cur.la,S.cur.lo],9)}
+function setLayer(k){if(!BL[k])k='chart';Object.values(BL).forEach(g=>MAP.removeLayer(g));BL[k].addTo(MAP);S.ml=k;saveS();$$('#mlayer button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.l===k))}
+function drawMarks(){if(!MAP)return;MK.clearLayers();
+ S.favs.forEach(f=>L.circleMarker([f.la,f.lo],{radius:7,color:'#0b1433',weight:2,fillColor:'#4fc1c6',fillOpacity:1}).bindTooltip(f.n).on('click',ev=>{L.DomEvent.stop(ev);setPin(+f.la,+f.lo,f.n)}).addTo(MK));
+ if(D&&(Math.abs(D.lat-S.cur.la)>.005||Math.abs(D.lon-S.cur.lo)>.005))L.circleMarker([D.lat,D.lon],{radius:6,color:'#fff',weight:2,dashArray:'3 3',fill:false}).bindTooltip('Forecast grid point for '+S.cur.n).addTo(MK);
+ L.circleMarker([S.cur.la,S.cur.lo],{radius:9,color:'#0b1433',weight:2,fillColor:'#f7e463',fillOpacity:1}).bindTooltip('Showing now: '+S.cur.n).on('click',ev=>{L.DomEvent.stop(ev);setPin(S.cur.la,S.cur.lo,S.cur.n)}).addTo(MK)}
+function setPin(la,lo,n){pk={la,lo};if(!PIN)PIN=L.circleMarker([la,lo],{radius:11,color:'#fff',weight:3,fillColor:'#e8452c',fillOpacity:1}).addTo(MAP);else PIN.setLatLng([la,lo]);PIN.bringToFront();
+ $('#pick').innerHTML=`Pin at <b style="color:var(--ink)">${la.toFixed(4)}, ${lo.toFixed(4)}</b>`;$('#pkname').value=n||'';$('#pickform').hidden=false}
+const pkPlace=()=>({n:$('#pkname').value.trim()||`${pk.la.toFixed(3)}, ${pk.lo.toFixed(3)}`,la:+pk.la.toFixed(4),lo:+pk.lo.toFixed(4)});
+$('#pickform').onsubmit=e=>{e.preventDefault();if(pk)setPlace(pkPlace())};
+$('#picksave').onclick=()=>{if(!pk)return;const p=pkPlace();if(!S.favs.some(f=>Math.abs(f.la-p.la)<1e-3&&Math.abs(f.lo-p.lo)<1e-3)){S.favs.push(p);saveS()}renderFavs();drawMarks();$('#pick').innerHTML=`Saved <b style="color:var(--ink)">${esc(p.n)}</b> to your places.`};
+$('#mlayer').onclick=e=>{const b=e.target.closest('button');if(b&&MAP)setLayer(b.dataset.l)};
+$('#place').onclick=()=>{renderFavs();$('#results').innerHTML='';$('#gpsmsg').textContent='';pk=null;if(PIN){PIN.remove();PIN=null}$('#pick').textContent='Tap the map to drop a pin on any spot, then get its forecast.';$('#pickform').hidden=true;$('#loc').hidden=false;$('#loc').scrollTop=0;openMap()};
 $('#locclose').onclick=()=>{$('#loc').hidden=true};
-$('#favs').onclick=e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.del!=null){S.favs.splice(+b.dataset.del,1);saveS();renderFavs()}else setPlace(S.favs[+b.dataset.f])};
-$('#savecur').onclick=()=>{if(!S.favs.some(f=>Math.abs(f.la-S.cur.la)<1e-3&&Math.abs(f.lo-S.cur.lo)<1e-3)){S.favs.push(S.cur);saveS()}renderFavs()};
+$('#favs').onclick=e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.del!=null){S.favs.splice(+b.dataset.del,1);saveS();renderFavs();drawMarks()}else setPlace(S.favs[+b.dataset.f])};
+$('#savecur').onclick=()=>{if(!S.favs.some(f=>Math.abs(f.la-S.cur.la)<1e-3&&Math.abs(f.lo-S.cur.lo)<1e-3)){S.favs.push(S.cur);saveS()}renderFavs();drawMarks()};
 $('#sform').onsubmit=async e=>{e.preventDefault();const q=$('#q').value.trim();if(!q)return;$('#results').innerHTML='<p class="mut">Searching…</p>';
  try{const j=await getJ(`${GEO}?name=${encodeURIComponent(q)}&count=8&language=en&format=json`);const r=j.results||[];
   $('#results').innerHTML=r.length?r.map((x,k)=>`<div class="item"><button data-r="${k}"><span>${esc(x.name)}</span><small>${esc([x.admin1,x.country].filter(Boolean).join(', '))}</small></button></div>`).join(''):'<p class="mut">No matches. Try a nearby town, or enter coordinates below.</p>';
