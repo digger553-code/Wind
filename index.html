@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Wind forecast</title>
-<meta name="description" content="14-day wind forecast that blends high-resolution weather models with more than 140 ensemble members from ECMWF, NOAA, Canada and Germany. Shows best-estimate wind, gusts, direction, a likely range, confidence, and calm windows that fit your limits.">
+<meta name="description" content="14-day wind forecast that blends high-resolution weather models with more than 140 ensemble members from ECMWF, NOAA, Canada and Germany. Shows best-estimate wind, gusts, direction, a likely range, confidence, air temperature in °F, and calm windows that fit your limits.">
 <meta name="theme-color" content="#0b1433">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
@@ -66,6 +66,7 @@ section{padding:26px 0;border-top:1px solid #16224f}
 #nowv{font-size:clamp(64px,18vw,96px);letter-spacing:-.02em}
 #nowv small{font-size:22px;font-weight:700;letter-spacing:0;margin-left:6px}
 #nowsub{font-size:18px;margin-top:4px}
+#nowt{font-size:18px;margin-top:2px}
 #nowwin{margin-top:10px;padding:10px 12px;border-radius:12px;background:var(--bg2);border:1px solid var(--line);font-size:15px}
 #nowwin b{color:var(--acc)}
 #status{margin-top:14px;font-size:13px}
@@ -80,6 +81,7 @@ section{padding:26px 0;border-top:1px solid #16224f}
 <p class="mut" id="nowlbl">Right now · best estimate</p>
 <h1 id="nowv">–</h1>
 <p id="nowsub" class="mut">Loading forecast…</p>
+<p id="nowt" class="mut"></p>
 </div>
 </div>
 <div class="wrap"><div id="nowwin" hidden></div><p id="err" hidden></p><div id="prog" hidden><i></i></div><p id="status" class="mut"></p></div>
@@ -93,7 +95,7 @@ section{padding:26px 0;border-top:1px solid #16224f}
 #legend .tl{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:3px}
 #legend .tl div{border-radius:6px;padding:5px 8px;font-size:13px;font-weight:700;text-align:center}
 #grid{padding-bottom:4px}
-.g{display:grid;grid-template-columns:56px repeat(8,minmax(32px,1fr));gap:3px;margin-bottom:3px;min-width:340px}
+.g{display:grid;grid-template-columns:62px repeat(8,minmax(32px,1fr));gap:3px;margin-bottom:3px;min-width:340px}
 .g.hdr div{font-size:13px;color:var(--mut);text-align:center}
 .dl{min-height:52px;padding:2px 5px;border-radius:8px;text-align:left;display:flex;flex-direction:column;justify-content:center;line-height:1.15;background:var(--bg2)}
 .dl b{font-size:14px;white-space:nowrap}
@@ -195,6 +197,7 @@ section{padding:26px 0;border-top:1px solid #16224f}
 <h2 style="margin-bottom:12px">How this forecast is made</h2>
 <p>The big number blends two kinds of forecast. For the first two days it leans on high-resolution models that see the shoreline and local terrain: NOAA HRRR and the National Blend of Models, Canada's HRDPS, and ECMWF at 9 km. From day 2 to day 7 it shifts toward the ensembles, and after day 7 it uses only them.</p>
 <p>The ensembles are about 140 versions of the forecast, each run from slightly different starting conditions: 51 from ECMWF, 31 from NOAA GEFS, 21 from Canada and 40 from Germany's ICON for the first week. The shaded band on the chart holds 80% of those outcomes, and confidence is how tightly they agree. Past about day 7, use the range and trend rather than the exact number.</p>
+<p>Air temperatures are in °F at 2 m (6 ft), from Open-Meteo's best-match model for this spot; "feels like" includes wind chill. The grid shows each day's high and low.</p>
 <p>All winds are at 10 m (33 ft) above the surface. Data from <a href="https://open-meteo.com/">Open-Meteo</a>, which serves the ECMWF, NOAA, ECCC, DWD and UK Met Office models. <a id="nws" href="https://forecast.weather.gov/">Official NWS forecast for this spot</a>.</p>
 </div>
 </section>
@@ -213,11 +216,11 @@ section{padding:26px 0;border-top:1px solid #16224f}
 .mods{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:6px;margin-bottom:14px;font-size:15px}
 .mods div{display:flex;justify-content:space-between;gap:8px;background:var(--bg2);border-radius:8px;padding:6px 10px}
 #hrs{width:100%;border-collapse:collapse;font-size:15px}
-#hrs th{font-size:13px;color:var(--mut);font-weight:500;text-align:left;padding:4px 6px}
-#hrs td{padding:0 6px;border-top:1px solid #16224f;height:44px}
+#hrs th{font-size:13px;color:var(--mut);font-weight:500;text-align:left;padding:4px 4px}
+#hrs td{padding:0 4px;border-top:1px solid #16224f;height:44px;white-space:nowrap}
 #hrs tr.on td{background:#1b2a66}
 #hrs tr{cursor:pointer}
-#hrs .sw{display:inline-block;width:10px;height:26px;border-radius:3px;vertical-align:middle;margin-right:8px}
+#hrs .sw{display:inline-block;width:8px;height:26px;border-radius:3px;vertical-align:middle;margin-right:5px}
 .arr{width:14px;height:14px;fill:currentColor;vertical-align:-2px;margin-right:4px}
 </style>
 <div class="card" role="dialog" aria-modal="true" aria-labelledby="shtitle">
@@ -305,6 +308,8 @@ function wq(v,w){const o=v.map((x,i)=>[x,w[i]]).sort((a,b)=>a[0]-b[0]);const W=o
  return Q.map(q=>{const t=q*W;if(t<=m[0])return o[0][0];for(let k=1;k<o.length;k++)if(t<=m[k]){const f=(t-m[k-1])/((m[k]-m[k-1])||1);return o[k-1][0]+f*(o[k][0]-o[k-1][0])}return o[o.length-1][0]})}
 function pUnder(q,x){if(!q)return null;if(x<q[0])return 0;if(x>=q[10])return 1;for(let k=0;k<10;k++)if(x<q[k+1]){const f=q[k+1]>q[k]?(x-q[k])/(q[k+1]-q[k]):1;return Q[k]+f*(Q[k+1]-Q[k])}return 1}
 const r1=x=>x==null?null:Math.round(x*10)/10;
+const tf=v=>v==null||isNaN(v)?'–':Math.round(v)+'°';
+const tAt=i=>D&&D.tp?D.tp[i]:null, flAt=i=>D&&D.fl?D.fl[i]:null;
 
 async function getJ(u,n=1){try{const r=await fetch(u);let j;try{j=await r.json()}catch(e){throw new Error('HTTP '+r.status)}if(!r.ok||j.error)throw new Error(j.reason||'HTTP '+r.status);return j}catch(e){if(n>0){await new Promise(r=>setTimeout(r,1500));return getJ(u,n-1)}throw e}}
 function prog(n,t){const p=$('#prog');p.hidden=n>=t;p.firstChild.style.width=(100*n/t)+'%';if(n<t)$('#status').textContent=`Loading models… ${n} of ${t}`}
@@ -312,7 +317,7 @@ function prog(n,t){const p=$('#prog');p.hidden=n>=t;p.firstChild.style.width=(10
 async function fetchAll(p){
  const ll=`latitude=${p.la.toFixed(4)}&longitude=${p.lo.toFixed(4)}&timezone=auto&forecast_days=15${S.sea?'&cell_selection=sea':''}`;
  const V='&hourly=wind_speed_10m,wind_gusts_10m,wind_direction_10m&wind_speed_unit=kn';
- const jobs=[...DET.map(m=>({k:'d',m,u:`${FC}?${ll}${V}&models=${m.id}`})),...ENS.map(m=>({k:'e',m,u:`${EN}?${ll}${V}&models=${m.id}`})),{k:'s',u:`${FC}?${ll}&daily=sunrise,sunset`}];
+ const jobs=[...DET.map(m=>({k:'d',m,u:`${FC}?${ll}${V}&models=${m.id}`})),...ENS.map(m=>({k:'e',m,u:`${EN}?${ll}${V}&models=${m.id}`})),{k:'s',u:`${FC}?${ll}&daily=sunrise,sunset,temperature_2m_max,temperature_2m_min&hourly=temperature_2m,apparent_temperature&temperature_unit=fahrenheit`}];
  let n=0;prog(0,jobs.length);
  const res=await Promise.allSettled(jobs.map(j=>getJ(j.u).finally(()=>prog(++n,jobs.length))));
  return jobs.map((j,i)=>({...j,ok:res[i].status==='fulfilled',j:res[i].value,err:res[i].reason&&res[i].reason.message}));
@@ -356,9 +361,12 @@ function build(res,place){
  }
  const sun={};const sr=res.find(r=>r.k==='s'&&r.ok);
  if(sr&&sr.j.daily){const dd=sr.j.daily;dd.time.forEach((t,i)=>{const f=s=>s?+s.slice(11,13)+s.slice(14,16)/60:null;sun[t]=[f(dd.sunrise[i]),f(dd.sunset[i])]})}
+ const tmx={},tpm={},flm={};
+ if(sr&&sr.j.daily&&sr.j.daily.temperature_2m_max){const dd=sr.j.daily;dd.time.forEach((t,i)=>{tmx[t]=[dd.temperature_2m_max[i],dd.temperature_2m_min[i]]})}
+ if(sr&&sr.j.hourly&&sr.j.hourly.temperature_2m){const hh=sr.j.hourly;hh.time.forEach((t,i)=>{tpm[t]=hh.temperature_2m[i];if(hh.apparent_temperature)flm[t]=hh.apparent_temperature[i]})}
  const okD=P.filter(r=>r.k==='d').map(r=>r.m.s), okE=P.filter(r=>r.k==='e');
  const members=okE.reduce((s,r)=>s+r.p.mem.length,0);
- return{place,at:Date.now(),off,T,H,sun,okD,okE:okE.map(r=>r.m.s),members,lat:res.find(r=>r.ok).j.latitude,lon:res.find(r=>r.ok).j.longitude};
+ return{place,at:Date.now(),off,T,H,sun,tmx,tp:T.map(t=>tpm[t]??null),fl:T.map(t=>flm[t]??null),okD,okE:okE.map(r=>r.m.s),members,lat:res.find(r=>r.ok).j.latitude,lon:res.find(r=>r.ok).j.longitude};
 }
 function nowIdx(T,off){const ns=new Date(Date.now()+off*1000).toISOString().slice(0,13);let i=T.findIndex(t=>t.slice(0,13)>=ns);return i<0?T.length-1:i}
 
@@ -389,6 +397,8 @@ function renderNow(){
  if(!h){$('#nowv').textContent='–';return}
  $('#nowv').innerHTML=`${fmt(h.b)}<small>${UL[S.unit]}</small>`;
  $('#nowsub').innerHTML=`Gusts <b style="color:var(--ink)">${fmt(h.g)}</b> · from <b style="color:var(--ink)">${cmp(h.d)}</b> (${h.d??'–'}°) · ${h.r>.85?'steady direction':h.r>.6?'some shifting':'shifty, models split'}`;
+ const ta=tAt(D.now),fa=flAt(D.now);
+ $('#nowt').innerHTML=ta==null?'':`Air <b style="color:var(--ink)">${tf(ta)}F</b>`+(fa==null?'':` · feels like <b style="color:var(--ink)">${tf(fa)}F</b>`);
  dial(h);
  const w=wins()[0];const nw=$('#nowwin');
  if(w){nw.hidden=false;nw.innerHTML=`Next calm window: <b>${wlabel(w)}</b> · ${Math.round(w.p*100)}% chance it holds`}else{nw.hidden=false;nw.innerHTML=`No ${S.minH}-hour window under ${fmt(S.lim)} ${UL[S.unit]} (gusts ${fmt(S.glim)}) in the next 14 days.`}
@@ -412,7 +422,7 @@ function blk(ds,b){const ii=[0,1,2].map(k=>D.byT.get(`${ds}T${pad(b*3+k)}:00`)).
 function renderGrid(){
  let s='<div class="g hdr"><div></div>'+[0,3,6,9,12,15,18,21].map(h=>`<div>${hs(h)}</div>`).join('')+'</div>';
  D.days.forEach((dy,di)=>{const x=dinfo(dy.ds);const cf=CONF[dy.conf];
-  s+=`<div class="g"><button class="dl" data-day="${di}" aria-label="${x.wd} ${x.d}, ${cf[0]} confidence. Open hourly detail"><b>${di===0?'Today':x.wd+' '+x.d}</b><span><i class="dot" style="background:${cf[1]}"></i>${cf[2]}</span></button>`;
+  s+=`<div class="g"><button class="dl" data-day="${di}" aria-label="${x.wd} ${x.d}, ${cf[0]} confidence. Open hourly detail"><b>${di===0?'Today':x.wd+' '+x.d}</b><span><i class="dot" style="background:${cf[1]}"></i>${cf[2]}</span>${D.tmx&&D.tmx[dy.ds]?`<span>${tf(D.tmx[dy.ds][0])}/${tf(D.tmx[dy.ds][1])}</span>`:''}</button>`;
   for(let b=0;b<8;b++){const ii=blk(dy.ds,b);if(!ii.length){s+='<div class="c x"></div>';continue}
    const hh=ii.map(i=>D.H[i]);const mb=Math.max(...hh.map(h=>h.b)),mg=Math.max(...hh.map(h=>h.g));const mid=hh[Math.floor(hh.length/2)];
    const night=hh.every(h=>!isDay(D,h.t));const over=mb>S.lim||mg>S.glim;
@@ -486,23 +496,24 @@ function renderSheet(){
  const dy=D.days[shDay];const x=dinfo(dy.ds);const h=D.H[shI];const cf=CONF[dy.conf];
  $('#shtitle').textContent=`${shDay===0?'Today':x.wd}, ${x.mo} ${x.d}`;
  const pu=Math.round(Math.min(pUnder(h.q,S.lim),pUnder(h.gq,S.glim))*100);
- let s=`<p class="mut" style="margin-bottom:10px">Day range ${fmt(dy.mn)}–${fmt(dy.mx)} ${UL[S.unit]}, gusts to ${fmt(dy.gx)} · mostly from ${cmp(dy.dir)} · <span style="color:${cf[1]}">${cf[0]} confidence</span></p>`;
+ let s=`<p class="mut" style="margin-bottom:10px">Day range ${fmt(dy.mn)}–${fmt(dy.mx)} ${UL[S.unit]}, gusts to ${fmt(dy.gx)} · mostly from ${cmp(dy.dir)}${D.tmx&&D.tmx[dy.ds]?` · high ${tf(D.tmx[dy.ds][0])}F, low ${tf(D.tmx[dy.ds][1])}F`:''} · <span style="color:${cf[1]}">${cf[0]} confidence</span></p>`;
  s+=`<h3 style="font-size:18px;margin-bottom:8px">${hl(hr(h.t))}</h3><div class="sum">
  <div><small>Wind</small><b>${fmt(h.b)}</b> ${UL[S.unit]}</div><div><small>Gusts</small><b>${fmt(h.g)}</b></div>
  <div><small>From</small><b>${arrow(h.d)}${cmp(h.d)}</b> ${h.d??''}°</div><div><small>Likely range</small><b>${fmt(h.q[1])}–${fmt(h.q[9])}</b></div>
- <div><small>Worst-case gust (1 in 10)</small><b>${fmt(h.gq[9])}</b></div><div><small>Chance within your limits</small><b>${pu}%</b></div></div>`;
+ <div><small>Worst-case gust (1 in 10)</small><b>${fmt(h.gq[9])}</b></div><div><small>Chance within your limits</small><b>${pu}%</b></div>
+ <div><small>Air temp</small><b>${tf(tAt(shI))}</b>F</div><div><small>Feels like</small><b>${tf(flAt(shI))}</b>F</div></div>`;
  const ms=DET.filter(m=>h.m[m.s]);
  if(ms.length)s+=`<p class="mut" style="font-size:13px;margin-bottom:6px">Each model at ${hl(hr(h.t))} (wind / gust)</p><div class="mods">${ms.map(m=>{const v=h.m[m.s];return`<div><span>${m.s}</span><b>${fmt(v[0])} / ${fmt(v[1])} ${v[2]!=null?arrow(v[2]):''}</b></div>`}).join('')}</div>`;
- s+=`<table id="hrs"><thead><tr><th>Time</th><th>Wind</th><th>Gust</th><th>From</th><th>Range</th><th>OK</th></tr></thead><tbody>`+
+ s+=`<table id="hrs"><thead><tr><th>Time</th><th>Wind</th><th>Gust</th><th>From</th><th>°F</th><th>Range</th><th>OK</th></tr></thead><tbody>`+
  dy.ii.map(i=>{const h=D.H[i];const p=Math.round(Math.min(pUnder(h.q,S.lim),pUnder(h.gq,S.glim))*100);
-  return`<tr data-i="${i}" class="${i===shI?'on':''}" tabindex="0"><td>${hl(hr(h.t))}${isDay(D,h.t)?'':' <span class="mut">☾</span>'}</td><td><span class="sw" style="background:${col(h.b)}"></span><b>${fmt(h.b)}</b></td><td>${fmt(h.g)}</td><td>${arrow(h.d)}${cmp(h.d)}</td><td class="mut">${fmt(h.q[1])}–${fmt(h.q[9])}</td><td>${p}%</td></tr>`}).join('')+'</tbody></table>';
+  return`<tr data-i="${i}" class="${i===shI?'on':''}" tabindex="0"><td>${hl(hr(h.t))}${isDay(D,h.t)?'':' <span class="mut">☾</span>'}</td><td><span class="sw" style="background:${col(h.b)}"></span><b>${fmt(h.b)}</b></td><td>${fmt(h.g)}</td><td>${arrow(h.d)}${cmp(h.d)}</td><td>${tf(tAt(i))}</td><td class="mut">${fmt(h.q[1])}–${fmt(h.q[9])}</td><td>${p}%</td></tr>`}).join('')+'</tbody></table>';
  $('#shbody').innerHTML=s;
 }
 
 async function refresh(force){
  const p=S.cur,my=++tok;const key='wind.d.'+p.la.toFixed(3)+','+p.lo.toFixed(3)+(S.sea?'s':'');
  if(!D||D.key!==key){const c=load(key);if(c){D=prep({...c,key});render()}}
- if(!force&&D&&D.key===key&&Date.now()-D.at<30*60000){renderNow();return}
+ if(!force&&D&&D.key===key&&D.tp&&Date.now()-D.at<30*60000){renderNow();return}
  $('#refresh').classList.add('spin');$('#err').hidden=true;
  try{const res=await fetchAll(p);if(my!==tok)return;const d=build(res,p);d.key=key;
   for(let k=0;k<localStorage.length;k++){const kk=localStorage.key(k);if(kk&&kk.startsWith('wind.d.')&&kk!==key){const v=load(kk);if(!v||Date.now()-v.at>3*864e5){localStorage.removeItem(kk);k--}}}
