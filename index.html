@@ -298,7 +298,7 @@ function wq(v,w){const o=v.map((x,i)=>[x,w[i]]).sort((a,b)=>a[0]-b[0]);const W=o
 function pUnder(q,x){if(!q)return null;if(x<q[0])return 0;if(x>=q[10])return 1;for(let k=0;k<10;k++)if(x<q[k+1]){const f=q[k+1]>q[k]?(x-q[k])/(q[k+1]-q[k]):1;return Q[k]+f*(Q[k+1]-Q[k])}return 1}
 const r1=x=>x==null?null:Math.round(x*10)/10;
 
-async function getJ(u){const r=await fetch(u);let j;try{j=await r.json()}catch(e){throw new Error('HTTP '+r.status)}if(!r.ok||j.error)throw new Error(j.reason||'HTTP '+r.status);return j}
+async function getJ(u,n=1){try{const r=await fetch(u);let j;try{j=await r.json()}catch(e){throw new Error('HTTP '+r.status)}if(!r.ok||j.error)throw new Error(j.reason||'HTTP '+r.status);return j}catch(e){if(n>0){await new Promise(r=>setTimeout(r,1500));return getJ(u,n-1)}throw e}}
 function prog(n,t){const p=$('#prog');p.hidden=n>=t;p.firstChild.style.width=(100*n/t)+'%';if(n<t)$('#status').textContent=`Loading models… ${n} of ${t}`}
 
 async function fetchAll(p){
